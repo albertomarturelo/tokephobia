@@ -26,6 +26,8 @@ export interface PrCache {
 /** What the status line shows for one PR. */
 export interface PrView {
   label: string;
+  /** The PR's page, for Cmd/Ctrl+click. */
+  url: string;
   /** Undefined when its state isn't known (no `gh`, not looked up yet). */
   ci?: CiState;
   draft?: boolean;
@@ -92,7 +94,8 @@ export function cachedPrs(prs: PrRef[], now = Date.now()): PrView[] {
     if (cache?.state === "MERGED" || cache?.state === "CLOSED") return;
     const label = `${multiRepo ? pr.repo.split("/")[1] : ""}#${pr.number}`;
     const known = cache?.state === "OPEN";
-    const view: PrView = known ? { label, ci: cache!.ci ?? "none", draft: cache!.draft } : { label };
+    const url = `https://github.com/${pr.repo}/pull/${pr.number}`;
+    const view: PrView = known ? { label, url, ci: cache!.ci ?? "none", draft: cache!.draft } : { label, url };
     rows.push({ view, rank: !known ? 2 : view.draft ? 1 : 0, order });
   });
 
