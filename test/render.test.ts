@@ -33,3 +33,22 @@ test("plan usage: one calendar, 5h first, a model's week drops the reset it shar
   assert.match(out, /^\n?📅 5h 38% · reset in 2h   week 56% · reset \S+ \d\d:\d\d   Fable 91%\n$/u);
   assert.equal(out.match(/📅/g)?.length, 1);
 });
+
+test("PR line: CI marks, drafts, unknown state dim, at most four then +N", () => {
+  const out = render({
+    prs: [
+      { label: "#42", ci: "pending" },
+      { label: "#38", ci: "pass" },
+      { label: "#35", ci: "fail", draft: true },
+      { label: "#30", ci: "none" },
+      { label: "#12" },
+      { label: "#11" },
+    ],
+  });
+  assert.match(out, /^🔀 #42 ⏳  #38 ✓  #35 ✗ draft  #30  \+2\n$/mu);
+});
+
+test("no PRs, no PR line", () => {
+  assert.doesNotMatch(render({ prs: [] }), /🔀/u);
+  assert.doesNotMatch(render({}), /🔀/u);
+});

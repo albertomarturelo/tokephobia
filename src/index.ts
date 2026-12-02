@@ -8,6 +8,7 @@ import { readContext } from "./context.ts";
 import { readGitInfo } from "./git.ts";
 import { launchDir, parseInput, type StatusLineInput } from "./input.ts";
 import { readLimits } from "./limits.ts";
+import { cachedPrs } from "./prs.ts";
 import { render } from "./render.ts";
 import { scanTranscript, type TranscriptState } from "./transcript.ts";
 import { cachedUsageLimits, mergeLimits } from "./usage.ts";
@@ -49,6 +50,7 @@ process.stdin.on("end", () => {
         git: workDir ? readGitInfo(workDir) : undefined,
         context: readContext(input),
         limits,
+        prs: session ? cachedPrs(session.prs) : undefined,
       }),
     );
   } catch (err) {

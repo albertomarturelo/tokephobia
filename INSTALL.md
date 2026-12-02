@@ -13,11 +13,13 @@ It points into the clone, so the clone must stay where you put it. The default l
 ```sh
 node --version     # needs v24 or later
 git --version
+gh auth status     # optional: only for the line with the session's PRs
 ```
 
 | If | Then |
 |---|---|
 | `node` is missing or older than v24 | Stop. Ask the user to install Node 24+ (for example `brew install node`). Don't install it yourself without asking. |
+| `gh` is missing or not logged in | Carry on. The PR line will show PR numbers without their CI state; tell the user in step 5. |
 
 ## 2. Get the code
 
@@ -79,7 +81,8 @@ It should mention `tokephobia`.
 ## 5. Tell the user
 
 - **Status line:** open sessions show it on their next refresh.
-- **GitHub:** for this session's PRs above the prompt, they can install [claude-gh](https://github.com/albertomarturelo/claude-gh).
+- **PRs:** a third line shows the PRs each session opened or linked, with their CI, once the session has one. It needs `gh` logged in; without it the PRs show without their state. `TOKEPHOBIA_NO_PRS=1` turns the line off.
+- **GitHub band:** for this session's PRs in a band above the prompt instead, they can install [claude-gh](https://github.com/albertomarturelo/claude-gh).
 
 ## Update
 
