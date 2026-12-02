@@ -7,30 +7,41 @@
 //   `cd` / `git -C` / `git worktree add` targets in Bash commands. Reads and
 //   other path mentions don't count. The active worktree is resolved from these
 //   at render time.
+// - prs: pull requests the session opened or linked (`pr-link` entries and
+//   `gitOperation.pr` tool results), oldest first. Their state is looked up
+//   elsewhere (prs.ts), never here.
 
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 
+export interface PrRef {
+  /** `owner/repo`. */
+  repo: string;
+  number: number;
+}
+
 export interface TranscriptState {
-  version: 4;
+  version: 5;
   transcriptPath: string;
   /** Byte offset just past the last fully processed line. */
   offset: number;
   recentPaths: string[];
+  prs: PrRef[];
 }
 
 const MAX_RECENT_PATHS = 40;
+const MAX_PRS = 20;
 // Cheap pre-filter so most lines never hit JSON.parse.
-const INTERESTING = /"tool_use"/;
+const INTERESTING = /"tool_use"|"pr-link"|"gitOperation"/;
 
 export function emptyState(transcriptPath: string): TranscriptState {
-  return { version: 4, transcriptPath, offset: 0, recentPaths: [] };
+  return { version: 5, transcriptPath, offset: 0, recentPaths: [], prs: [] };
 }
 
 /** Reads whatever was appended since `state.offset` and folds it into a new state. */
 export function scanTranscript(prev: TranscriptState | undefined, transcriptPath: string): TranscriptState {
-  let state = prev && prev.version === 4 && prev.transcriptPath === transcriptPath ? clone(prev) : emptyState(transcriptPath);
+  let state = prev && prev.version === 5 && prev.transcriptPath === transcriptPath ? clone(prev) : emptyState(transcriptPath);
 
   let fd: number;
   try {
@@ -66,6 +77,9 @@ export function scanTranscript(prev: TranscriptState | undefined, transcriptPath
 export function applyEntry(state: TranscriptState, entry: any): void {
   if (!entry || typeof entry !== "object") return;
 
+  const pr = prFromEntry(entry);
+  if (pr) pushPr(state, pr);
+
   const content = entry.message?.content;
   if (!Array.isArray(content)) return;
   const cwd: string | undefined = typeof entry.cwd === "string" ? entry.cwd : undefined;
@@ -74,6 +88,30 @@ export function applyEntry(state: TranscriptState, entry: any): void {
       for (const p of workingPathsFromToolCall(String(block.name ?? ""), block.input, cwd)) pushRecent(state, p);
     }
   }
+}
+
+/** The PR a `pr-link` entry or a `gitOperation.pr` tool result refers to. */
+export function prFromEntry(entry: any): PrRef | undefined {
+  if (entry.type === "pr-link") {
+    const fromUrl = typeof entry.prUrl === "string" ? prFromUrl(entry.prUrl) : undefined;
+    const repo = typeof entry.prRepository === "string" && /^[\w.-]+\/[\w.-]+$/.test(entry.prRepository) ? entry.prRepository : fromUrl?.repo;
+    const number = Number.isInteger(entry.prNumber) && entry.prNumber > 0 ? entry.prNumber : fromUrl?.number;
+    return repo && number ? { repo, number } : undefined;
+  }
+  const op = entry.toolUseResult?.gitOperation?.pr;
+  if (op && typeof op === "object" && typeof op.url === "string") return prFromUrl(op.url);
+  return undefined;
+}
+
+function prFromUrl(url: string): PrRef | undefined {
+  const m = url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/);
+  return m ? { repo: m[1]!, number: Number(m[2]) } : undefined;
+}
+
+function pushPr(state: TranscriptState, pr: PrRef): void {
+  if (state.prs.some((p) => p.repo === pr.repo && p.number === pr.number)) return;
+  state.prs.push(pr);
+  if (state.prs.length > MAX_PRS) state.prs.shift();
 }
 
 function pushRecent(state: TranscriptState, path: string): void {
@@ -196,5 +234,5 @@ function toAbsolute(p: string, base: string | undefined): string | undefined {
 }
 
 function clone(s: TranscriptState): TranscriptState {
-  return { ...s, recentPaths: [...s.recentPaths] };
+  return { ...s, recentPaths: [...s.recentPaths], prs: s.prs.map((p) => ({ ...p })) };
 }

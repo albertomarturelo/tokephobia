@@ -55,6 +55,10 @@ test("collects tool paths and resumes from the offset", () => {
   );
   const s1 = scanTranscript(undefined, file);
   assert.equal(s1.recentPaths.at(-1), "/p/repo-7");
+  assert.deepEqual(s1.prs, [
+    { repo: "acme/repo", number: 41 },
+    { repo: "acme/repo", number: 42 },
+  ]);
 
   // Append a partial line: must not be consumed until it is complete.
   const editLine = line({ type: "assistant", message: { content: [{ type: "tool_use", name: "Edit", input: { file_path: "/p/repo/src/a.ts" } }] } });
@@ -96,4 +100,27 @@ test("quoted paths without spaces still work, and git global options are skipped
 
 test("env assignments before a command are ignored", () => {
   assert.deepEqual(workingPathsFromCommand("FOO=1 cd /p/repo-5", "/p"), ["/p/repo-5"]);
+});
+
+test("PRs come from pr-link entries and created/edited PR tool results, once each", () => {
+  const file = join(dir, "s3.jsonl");
+  writeFileSync(
+    file,
+    line({ type: "user", toolUseResult: { gitOperation: { pr: { number: 7, url: "https://github.com/o/r/pull/7", action: "created" } } } }) +
+      line({ type: "user", toolUseResult: { gitOperation: { pr: { number: 7, url: "https://github.com/o/r/pull/7", action: "edited" } } } }) +
+      line({ type: "pr-link", prNumber: 9, prUrl: "https://github.com/o/other/pull/9", prRepository: "o/other" }) +
+      line({ type: "pr-link", prNumber: "x", prUrl: "https://example.com/nope" }) +
+      line({ type: "user", toolUseResult: { gitOperation: { commit: { sha: "abc" } } } }),
+  );
+  assert.deepEqual(scanTranscript(undefined, file).prs, [
+    { repo: "o/r", number: 7 },
+    { repo: "o/other", number: 9 },
+  ]);
+});
+
+test("a state from an older version is rescanned from the start", () => {
+  const file = join(dir, "s4.jsonl");
+  writeFileSync(file, line({ type: "pr-link", prNumber: 3, prUrl: "https://github.com/o/r/pull/3", prRepository: "o/r" }));
+  const old = { version: 4, transcriptPath: file, offset: 999, recentPaths: [] } as any;
+  assert.deepEqual(scanTranscript(old, file).prs, [{ repo: "o/r", number: 3 }]);
 });

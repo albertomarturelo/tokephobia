@@ -1,6 +1,7 @@
 import type { ContextInfo } from "./context.ts";
 import type { GitInfo } from "./git.ts";
 import { formatReset, type LimitInfo } from "./limits.ts";
+import type { PrView } from "./prs.ts";
 
 export interface ModelInfo {
   name: string;
@@ -15,6 +16,7 @@ export interface RenderModel {
   git?: GitInfo;
   context?: ContextInfo;
   limits?: LimitInfo[];
+  prs?: PrView[];
 }
 
 const color = (code: string) => (s: string) => (process.env.NO_COLOR ? s : `\x1b[${code}m${s}\x1b[0m`);
@@ -65,7 +67,23 @@ export function render(m: RenderModel): string {
   }
   if (budget.length) lines.push(budget.join("   "));
 
+  // Line 3: the session's open PRs and their CI.
+  if (m.prs?.length) {
+    const shown = m.prs.slice(0, MAX_PRS).map(renderPr);
+    const more = m.prs.length - MAX_PRS;
+    lines.push(`🔀 ${shown.join("  ")}${more > 0 ? dim(`  +${more}`) : ""}`);
+  }
+
   return lines.join("\n") + "\n";
+}
+
+const MAX_PRS = 4;
+const CI_MARK = { pass: green("✓"), fail: red("✗"), pending: yellow("⏳"), none: "" };
+
+function renderPr(pr: PrView): string {
+  if (!pr.ci) return dim(pr.label);
+  const mark = CI_MARK[pr.ci];
+  return `${pr.label}${mark ? " " + mark : ""}${pr.draft ? dim(" draft") : ""}`;
 }
 
 function renderLimit(l: LimitInfo, hideReset = false): string {
