@@ -55,10 +55,10 @@ test("open first, then drafts, then unknown; merged and closed drop off", () => 
   writeJson(prLock(pr(6)), 1);
 
   assert.deepEqual(cachedPrs([1, 2, 3, 4, 5, 6].map(pr), NOW), [
-    { label: "#4", ci: "pending", draft: false },
-    { label: "#1", ci: "pass", draft: false },
-    { label: "#3", ci: "fail", draft: true },
-    { label: "#6" },
+    { label: "#4", url: "https://github.com/o/r/pull/4", ci: "pending", draft: false },
+    { label: "#1", url: "https://github.com/o/r/pull/1", ci: "pass", draft: false },
+    { label: "#3", url: "https://github.com/o/r/pull/3", ci: "fail", draft: true },
+    { label: "#6", url: "https://github.com/o/r/pull/6" },
   ]);
 });
 

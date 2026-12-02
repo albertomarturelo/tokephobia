@@ -81,9 +81,16 @@ const MAX_PRS = 4;
 const CI_MARK = { pass: green("✓"), fail: red("✗"), pending: yellow("⏳"), none: "" };
 
 function renderPr(pr: PrView): string {
-  if (!pr.ci) return dim(pr.label);
+  const label = link(pr.url, pr.label);
+  if (!pr.ci) return dim(label);
   const mark = CI_MARK[pr.ci];
-  return `${pr.label}${mark ? " " + mark : ""}${pr.draft ? dim(" draft") : ""}`;
+  return `${label}${mark ? " " + mark : ""}${pr.draft ? dim(" draft") : ""}`;
+}
+
+/** OSC 8 hyperlink: Cmd/Ctrl+click opens it in terminals that support it; others show just the text. */
+function link(url: string | undefined, text: string): string {
+  if (!url || process.env.TOKEPHOBIA_NO_LINKS) return text;
+  return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
 }
 
 function renderLimit(l: LimitInfo, hideReset = false): string {
